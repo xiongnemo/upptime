@@ -4,6 +4,10 @@ repo: upptime
 user-agent: anzupop-status
 secrets: []
 
+# Stagger five-minute probes away from GitHub's busy minute boundaries.
+workflowSchedule:
+  uptime: "2-57/5 * * * *"
+
 sites:
   - name: Anzupop 主页
     slug: www-anzupop-com
