@@ -25,8 +25,64 @@
     }
     return days;
   }
+
+  const mambaSlugs=new Set(["multica-agents","multica","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"]);
+  const hostSlugs=new Set(["hiyo-anzupop-com"]);
+  function groupFor(slug){return {project:mambaSlugs.has(slug)?"mamba":"anzupop",kind:hostSlugs.has(slug)?"hosts":"web"};}
+  const projects=[["anzupop","Anzupop"],["mamba","Mamba Optimization"]];
+  let activeProject="anzupop";
+  function slugOf(card){
+    const link=card.querySelector("h4 a");if(!link)return "";
+    try{return new URL(link.href,location.href).pathname.split("/").filter(Boolean).pop()||"";}catch(_){return "";}
+  }
+  function applyGroups(section,cards){
+    let tabs=section.parentElement.querySelector(".az-project-tabs");
+    if(!tabs){
+      tabs=make("div","az-project-tabs");
+      tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","Infrastructure");
+      for(const [key,label] of projects){
+        const button=make("button","az-project-tab",label);button.type="button";button.dataset.project=key;
+        button.id="az-tab-"+key;button.setAttribute("role","tab");button.setAttribute("aria-controls","az-services");
+        button.addEventListener("click",()=>{activeProject=key;applyGroups(section,[...section.querySelectorAll("article")]);});
+        button.addEventListener("keydown",event=>{
+          if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+          event.preventDefault();const keys=projects.map(p=>p[0]);const next=event.key==="Home"?keys[0]:event.key==="End"?keys[keys.length-1]:keys[1-keys.indexOf(key)];
+          tabs.querySelector('[data-project="'+next+'"]').click();tabs.querySelector('[data-project="'+next+'"]').focus();
+        });
+        tabs.append(button);
+      }
+      const preceding=section.previousElementSibling;
+      section.parentElement.insertBefore(tabs,preceding&&preceding.tagName==="DIV"?preceding:section);
+    }
+    section.id="az-services";section.setAttribute("role","tabpanel");section.setAttribute("aria-labelledby","az-tab-"+activeProject);
+    if(!section.classList.contains("az-grouped"))section.classList.add("az-grouped");
+    for(const button of tabs.querySelectorAll("button")){
+      const selected=button.dataset.project===activeProject;
+      button.setAttribute("aria-selected",String(selected));button.tabIndex=selected?0:-1;
+    }
+    const counts={web:0,hosts:0};
+    for(const card of cards){
+      const slug=slugOf(card), group=groupFor(slug);
+      card.dataset.azKind=group.kind;
+      card.hidden=group.project!==activeProject;
+      if(!card.hidden)counts[group.kind]++;
+      // The API's anonymous 401 validates reachability, not authenticated jobs.
+      if(slug.endsWith("-slurm-api")&&!card.querySelector(".az-api-note")){
+        card.append(make("p","az-api-note","Reachability check • authentication required"));
+      }
+    }
+    for(const [kind,label] of [["web","Web Services"],["hosts","Hosts"]]){
+      let heading=section.querySelector('[data-az-heading="'+kind+'"]');
+      if(!heading){heading=make("h3","az-group-heading");heading.dataset.azHeading=kind;section.append(heading);}
+      const headingText=label+" ("+counts[kind]+")";
+      if(heading.textContent!==headingText)heading.textContent=headingText;
+      let empty=section.querySelector('[data-az-empty="'+kind+'"]');
+      if(!empty){empty=make("p","az-group-empty",kind==="hosts"?"No hosts are monitored in this group yet.":"No web services are monitored in this group yet.");empty.dataset.azEmpty=kind;section.append(empty);}
+      empty.hidden=counts[kind]>0;
+    }
+  }
   // Pure helper exported only in Node for regression tests; no globals added in the browser.
-  if(typeof module !== "undefined" && module.exports){module.exports={daysFor};return;}
+  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor};return;}
   let cached, inFlight, refreshAt=0, lastSection;
   const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
   async function getHistory(){
@@ -95,6 +151,7 @@
     if(!section)return;
     const cards=[...section.querySelectorAll("article")];if(!cards.length)return;
     for(const card of cards)addBadge(card);
+    applyGroups(section,cards);
     const needs=lastSection!==section||cards.some(c=>!c.querySelector(".az-history"));
     if(!needs && Date.now()<refreshAt)return;
     try{
@@ -102,8 +159,7 @@
       if(!section.isConnected)return;
       for(const card of cards){
         if(!card.isConnected)continue;
-        const link=card.querySelector("h4 a");if(!link)continue;
-        const slug=new URL(link.href,location.href).pathname.split("/").filter(Boolean).pop();
+        const slug=slugOf(card);if(!slug)continue;
         showHistory(card,data.get(slug));
       }
       addLegend(section);lastSection=section;
