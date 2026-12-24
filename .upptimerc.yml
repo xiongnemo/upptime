@@ -68,8 +68,8 @@ sites:
     maxRedirects: 0
     expectedStatusCodes: [200]
   - name: Multica
-    slug: multica
-    url: https://multica.iefbr14.xyz/
+    slug: multica-iebgener
+    url: https://iebgener.iefbr14.xyz/
     method: GET
     maxRedirects: 0
     expectedStatusCodes: [200]
