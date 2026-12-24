@@ -60,13 +60,59 @@ sites:
     maxRedirects: 0
     expectedStatusCodes: [200]
 
+  # Mamba Optimization: public unauthenticated availability checks only.
+  - name: Multica (Agents)
+    slug: multica-agents
+    url: https://multica.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Multica
+    slug: multica
+    url: https://multica.iefbr14.xyz/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: AxonHub (Public)
+    slug: mamba-axonhub-public
+    url: https://llm.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: AxonHub (mamba)
+    slug: mamba-axonhub
+    url: https://axonhub-mamba.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: AxonHub (mamba2)
+    slug: mamba2-axonhub
+    url: https://axonhub-mamba2.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Slurm REST API (mamba)
+    slug: mamba-slurm-api
+    url: https://slurm-api.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    # 401 is the expected authentication challenge; it tests reachability only.
+    expectedStatusCodes: [200, 401]
+  - name: Slurm REST API (mamba2)
+    slug: mamba2-slurm-api
+    url: https://slurm-api2.mamba-optim.tech/
+    method: GET
+    maxRedirects: 0
+    # 401 is the expected authentication challenge; it tests reachability only.
+    expectedStatusCodes: [200, 401]
+
 status-website:
   cname: status.anzupop.com
   logoUrl: https://raw.githubusercontent.com/xiongnemo/status/main/public/logo.png
   favicon: https://raw.githubusercontent.com/xiongnemo/status/main/public/favicon.ico
   name: Anzupop Status
   introTitle: Infrastructure status
-  introMessage: Live availability and uptime history for Anzupop services.
+  introMessage: Live availability and uptime history for Anzupop and Mamba Optimization.
   theme: light
   links:
     - rel: stylesheet
