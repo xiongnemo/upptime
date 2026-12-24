@@ -26,16 +26,20 @@
     return days;
   }
 
-  const mambaSlugs=new Set(["multica-agents","multica","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"]);
+  const mambaSlugs=new Set(["multica-agents","multica","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"]);
   const hostSlugs=new Set(["hiyo-anzupop-com"]);
   function groupFor(slug){return {project:mambaSlugs.has(slug)?"mamba":"anzupop",kind:hostSlugs.has(slug)?"hosts":"web"};}
   const projects=[["anzupop","Anzupop"],["mamba","Mamba Optimization"]];
+  const tabKey="az-status-active-project-v2";
   let activeProject="anzupop";
+  function readProject(){try{const key=sessionStorage.getItem(tabKey);if(projects.some(p=>p[0]===key))activeProject=key;}catch(_){}return activeProject;}
+  function selectProject(key){activeProject=key;try{sessionStorage.setItem(tabKey,key);}catch(_){}const current=document.querySelector("section.live-status");if(current)applyGroups(current,[...current.querySelectorAll("article")]);}
   function slugOf(card){
     const link=card.querySelector("h4 a");if(!link)return "";
     try{return new URL(link.href,location.href).pathname.split("/").filter(Boolean).pop()||"";}catch(_){return "";}
   }
   function applyGroups(section,cards){
+    readProject();
     let tabs=section.parentElement.querySelector(".az-project-tabs");
     if(!tabs){
       tabs=make("div","az-project-tabs");
@@ -43,7 +47,7 @@
       for(const [key,label] of projects){
         const button=make("button","az-project-tab",label);button.type="button";button.dataset.project=key;
         button.id="az-tab-"+key;button.setAttribute("role","tab");button.setAttribute("aria-controls","az-services");
-        button.addEventListener("click",()=>{activeProject=key;applyGroups(section,[...section.querySelectorAll("article")]);});
+        button.addEventListener("click",()=>selectProject(key));
         button.addEventListener("keydown",event=>{
           if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
           event.preventDefault();const keys=projects.map(p=>p[0]);const next=event.key==="Home"?keys[0]:event.key==="End"?keys[keys.length-1]:keys[1-keys.indexOf(key)];
@@ -83,6 +87,9 @@
   }
   // Pure helper exported only in Node for regression tests; no globals added in the browser.
   if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor};return;}
+  if(window.__anzupopStatusEnhanced)return;
+  window.__anzupopStatusEnhanced=true;
+  readProject();
   let cached, inFlight, refreshAt=0, lastSection;
   const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
   async function getHistory(){
