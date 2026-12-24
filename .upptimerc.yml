@@ -1,31 +1,59 @@
-# Change these first
-owner: upptime # Your GitHub organization or username, where this repository lives
-repo: upptime # The name of this repository
+# Public status checks migrated from xiongnemo/status.
+owner: xiongnemo
+repo: upptime
+user-agent: anzupop-status
+secrets: []
 
 sites:
-  - name: Google
-    url: https://www.google.com
-  - name: Wikipedia
-    url: https://en.wikipedia.org
-  - name: Hacker News
-    url: https://news.ycombinator.com
-  - name: Secret Site
-    url: $SECRET_SITE
+  - name: Anzupop 主页
+    slug: www-anzupop-com
+    url: https://www.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Anzupop 博客
+    slug: blog-anzupop-com
+    url: https://blog.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Anzupop 技术博客
+    slug: techblog-anzupop-com
+    url: https://techblog.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Anzupop Navidrome (cloudflared)
+    slug: navidrome-anzupop-com
+    url: https://navidrome-cf.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [302]
+  - name: Hiyo
+    slug: hiyo-anzupop-com
+    url: https://hiyo.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
+  - name: Anzupop VLess
+    slug: vless-anzupop-com
+    url: https://vless.anzupop.com/
+    method: GET
+    maxRedirects: 0
+    expectedStatusCodes: [200]
 
 status-website:
-  # Add your custom domain name, or remove the `cname` line if you don't have a domain
-  # Uncomment the `baseUrl` line if you don't have a custom domain and add your repo name there
-  cname: demo.upptime.js.org
-  # baseUrl: /your-repo-name
-  logoUrl: https://raw.githubusercontent.com/upptime/upptime.js.org/master/static/img/icon.svg
-  name: Upptime
-  introTitle: "**Upptime** is the open-source uptime monitor and status page, powered entirely by GitHub."
-  introMessage: This is a sample status page which uses **real-time** data from our [GitHub repository](https://github.com/upptime/upptime). No server required — just GitHub Actions, Issues, and Pages. [**Get your own for free**](https://github.com/upptime/upptime)
+  # Preview on GitHub Pages before moving the existing production DNS record.
+  baseUrl: /upptime
+  logoUrl: https://raw.githubusercontent.com/xiongnemo/status/main/public/logo.png
+  favicon: https://raw.githubusercontent.com/xiongnemo/status/main/public/favicon.ico
+  name: Anzupop 基础设施状态
+  introTitle: "**Anzupop** Infrastructure Status"
+  introMessage: Live availability of Anzupop services, monitored by Upptime.
   navbar:
     - title: Status
       href: /
+    - title: Homepage
+      href: https://www.anzupop.com/
     - title: GitHub
       href: https://github.com/$OWNER/$REPO
-
-# Upptime also supports notifications, assigning issues, and more
-# See https://upptime.js.org/docs/configuration
