@@ -112,3 +112,11 @@ section.live-status article[data-az-kind=hosts] h4 img {display:none!important;}
 section.live-status article[data-az-kind=hosts] h4::before {content:"";display:inline-block;width:13px;height:10px;border:1.5px solid currentColor;border-radius:2px;color:var(--az-muted);box-shadow:0 3px 0 -1px var(--az-muted);margin-right:3px;flex:none;}
 .az-api-note {font-size:11px;color:var(--az-muted);margin:5px 0 0;}
 @media(max-width:600px){.az-project-tab{font-size:13px;padding:8px 4px;}.az-group-heading,.az-group-empty{padding-left:12px;padding-right:12px;}}
+
+/* Freshness is based on actual probe history, not the page build time. */
+main > article[hidden]{display:none!important;}
+.az-freshness{border:1px solid var(--az-border);background:var(--az-soft);color:var(--az-text);border-radius:10px;padding:15px 18px;margin:0 0 26px;font-size:14px;font-weight:600;line-height:1.5;}
+.az-freshness.stale,.az-freshness.unknown,.az-freshness.degraded{border-color:var(--az-warn);background:var(--az-warn-bg);color:var(--az-warn);}
+.az-freshness.up{border-color:var(--az-up);background:var(--az-up-bg);color:var(--az-up);}
+.az-freshness.down{border-color:var(--az-down);background:var(--az-down-bg);color:var(--az-down);}
+.az-probe-time{font-size:11px;color:var(--az-muted);margin:7px 0 0;}
