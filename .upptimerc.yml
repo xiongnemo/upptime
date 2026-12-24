@@ -116,13 +116,13 @@ status-website:
   favicon: https://raw.githubusercontent.com/xiongnemo/status/main/public/favicon.ico
   name: Anzupop Status
   introTitle: Infrastructure status
-  introMessage: Live availability and uptime history for Anzupop and Mamba Optimization.
+  introMessage: Latest availability observations and uptime history for Anzupop and Mamba Optimization.
   theme: light
   links:
     - rel: stylesheet
-      href: https://status.anzupop.com/anzupop-status-v1.css
+      href: https://status.anzupop.com/anzupop-status-v1.css?v=2
   scripts:
-    - src: https://status.anzupop.com/anzupop-status-v1.js
+    - src: https://status.anzupop.com/anzupop-status-v1.js?v=2
       async: true
   navbar:
     - title: Status

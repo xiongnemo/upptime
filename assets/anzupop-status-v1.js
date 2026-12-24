@@ -5,6 +5,18 @@
   const repo = "https://raw.githubusercontent.com/xiongnemo/upptime/master/history/";
   const dayMs = 86400000;
   const span = 90;
+  // Minimum configured coverage; keep in sync with .upptimerc.yml. New rendered sites are also included.
+  const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-tailscale-funnel","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
+  const freshnessLimit = 15*60000;
+  function probeState(ms,now){return !Number.isFinite(ms)||ms>now+60000?"unknown":now-ms>freshnessLimit?"stale":"fresh";}
+  function freshness(records,slugs,now){
+    const required=new Set([...expectedSlugs,...slugs,...(records?.keys()||[])]);
+    let oldest=Infinity,stale=0,unknown=0;
+    for(const slug of required){const ms=records?.get(slug)?.checked;const state=records?.get(slug)?.observedStatus?probeState(ms,now):"unknown";if(state==="unknown"){unknown++;continue;}if(state==="stale")stale++;oldest=Math.min(oldest,ms);}
+    return {state:stale?"stale":unknown?"unknown":"fresh",oldest:Number.isFinite(oldest)?oldest:NaN,stale,unknown,total:required.size};
+  }
+  function checkedTime(text){const line=text.split(/\r?\n/).find(x=>x.startsWith("lastUpdated:"));return line?Date.parse(line.slice(12).trim().replace(/^['"]|['"]$/g,"")):NaN;}
+  const formatTime=ms=>new Date(ms).toISOString().replace("T"," ").slice(0,19)+" UTC";
   const utcDay = ms => new Date(ms).toISOString().slice(0,10);
   function daysFor(site, started, now) {
     const first = Number.isFinite(started) ? utcDay(started) : null;
@@ -17,8 +29,8 @@
         if (Number.isFinite(minutes) && minutes>=0) {
           state=minutes>=1440?"outage":minutes>0?"incident":"good";
           tip=day+" · "+(minutes>0?Math.min(1440,minutes)+" min recorded downtime":"No recorded downtime");
-          if (back===0 && site.status==="down") {state="outage";tip=day+" · Currently down";}
-          else if (back===0 && site.status==="degraded") {state="incident";tip=day+" · Currently degraded";}
+          if (back===0 && site.status==="down") {state="outage";tip=day+" · Latest recorded status: down";}
+          else if (back===0 && site.status==="degraded") {state="incident";tip=day+" · Latest recorded status: degraded";}
         }
       }
       days.push({day,state,tip});
@@ -86,7 +98,7 @@
     }
   }
   // Pure helper exported only in Node for regression tests; no globals added in the browser.
-  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor};return;}
+  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor,probeState,freshness,checkedTime};return;}
   if(window.__anzupopStatusEnhanced)return;
   window.__anzupopStatusEnhanced=true;
   readProject();
@@ -102,28 +114,37 @@
       if(!Array.isArray(rows))throw Error("Invalid summary");
       const bySlug=new Map();
       await Promise.all(rows.filter(row=>row&&typeof row.slug==="string"&&/^[a-z0-9-]+$/.test(row.slug)).map(async row=>{
-        let started=NaN;
+        let started=NaN,checked=NaN,observedStatus=null;
         try {
           const response=await fetch(repo+encodeURIComponent(row.slug)+".yml",{cache:"no-cache"});
           if(response.ok) {
             const text=await response.text();
             const match=text.match(/^startTime:\s*['"]?([^'"\n\r]+)['"]?\s*$/m);
             if(match)started=Date.parse(match[1].trim());
+            checked=checkedTime(text);
+            observedStatus=text.match(/^status:[ \t]*(up|down|degraded)[ \t]*\r?$/m)?.[1]||null;
           }
         }catch(_){}
-        bySlug.set(row.slug,{row,started});
+        bySlug.set(row.slug,{row,started,checked,observedStatus});
       }));
       cached=bySlug;refreshAt=Date.now()+60000;return bySlug;
     })().finally(()=>{inFlight=null;});
     return inFlight;
   }
-  function addBadge(card){
+  function addBadge(card,record,now){
     const heading=card.querySelector("h4");if(!heading)return;
     let badge=heading.querySelector(".az-badge");
-    const state=card.classList.contains("down")?"down":card.classList.contains("degraded")?"degraded":card.classList.contains("up")?"up":"unknown";
-    const label={up:"Operational",down:"Outage",degraded:"Degraded",unknown:"Unknown"}[state];
+    const state=record?.observedStatus||(card.classList.contains("down")?"down":card.classList.contains("degraded")?"degraded":card.classList.contains("up")?"up":"unknown");
+    const fresh=probeState(record?.checked,now)==="fresh"&&!!record?.observedStatus;
+    const label=(fresh?"":"Last: ")+{up:"Operational",down:"Outage",degraded:"Degraded",unknown:"Unknown"}[state];
     if(!badge){badge=make("span","az-badge");heading.append(badge);}
-    if(badge.dataset.state!==state){badge.dataset.state=state;badge.className="az-badge "+state;badge.textContent=label;}
+    const marker=state+"|"+fresh;
+    if(badge.dataset.state!==marker){badge.dataset.state=marker;badge.className="az-badge "+(fresh?state:"unknown");badge.textContent=label;}
+    let stamp=card.querySelector(".az-probe-time");
+    if(!stamp){stamp=make("p","az-probe-time");card.append(stamp);}
+    const ms=record?.checked;const valid=probeState(ms,now)!=="unknown";
+    const detail=valid?"Last checked: "+formatTime(ms):"Last check time unavailable";
+    if(stamp.textContent!==detail)stamp.textContent=detail;
   }
   function showHistory(card,record){
     const current=card.querySelector(".az-history");
@@ -135,7 +156,7 @@
     const tracked=days.filter(d=>d.state!=="unknown").length;
     const down=days.filter(d=>d.state==="incident"||d.state==="outage").length;
     bar.setAttribute("role","img");
-    bar.setAttribute("aria-label",tracked+" tracked days of the last 90 UTC calendar days; "+down+" with recorded downtime or a current incident; "+(90-tracked)+" days without monitoring data");
+    bar.setAttribute("aria-label",tracked+" tracked days of the last 90 UTC calendar days; "+down+" with recorded downtime or a latest recorded incident; "+(90-tracked)+" days without monitoring data");
     for(const d of days){const item=make("span","az-day "+d.state);item.title=d.tip;item.setAttribute("aria-hidden","true");bar.append(item);}
     box.append(bar);
     const note=make("div","az-days-note");
@@ -151,16 +172,37 @@
     }
     section.append(legend);
   }
+  function renderFreshness(section,cards,records){
+    const parent=section.parentElement, now=Date.now();
+    const f=freshness(records,cards.map(slugOf).filter(Boolean),now);
+    const native=[...parent.children].find(el=>el.tagName==="ARTICLE"&&["up","down","degraded"].some(s=>el.classList.contains(s)));
+    let box=parent.querySelector(".az-freshness");
+    if(!box){box=make("div","az-freshness");box.setAttribute("role","status");parent.insertBefore(box,native||section);}
+    const observed=Number.isFinite(f.oldest)?" Oldest available check: "+formatTime(f.oldest)+".":"";
+    const missing=f.unknown?" "+f.unknown+" of "+f.total+" probe records incomplete.":"";
+    const counts={up:0,down:0,degraded:0};
+    if(records)for(const row of records.values())if(row.observedStatus in counts)counts[row.observedStatus]++;
+    const severity=counts.down?"down":counts.degraded?"degraded":"up";
+    const summary=counts.up+" operational"+(counts.down?", "+counts.down+" down":"")+(counts.degraded?", "+counts.degraded+" degraded":"");
+    const message=f.state==="fresh"?"Recent checks: "+summary+". All "+f.total+" probes within 15 min."+observed:
+      f.state==="stale"?"Monitoring delayed: "+f.stale+" of "+f.total+" checks are older than 15 min."+observed+missing+" Last observed states are shown below; current availability is not confirmed.":
+      "Monitoring freshness unknown."+missing+observed+" Last observed states are shown below; current availability is not confirmed.";
+    const marker=f.state==="fresh"?severity:f.state;
+    if(box.dataset.state!==marker){box.dataset.state=marker;box.className="az-freshness "+marker;}
+    if(box.textContent!==message)box.textContent=message;
+    if(native)native.hidden=true;
+    for(const card of cards)addBadge(card,records?.get(slugOf(card)),now);
+  }
   let timer=null;
   async function enhance(){
     timer=null;
     const section=document.querySelector("section.live-status");
     if(!section)return;
     const cards=[...section.querySelectorAll("article")];if(!cards.length)return;
-    for(const card of cards)addBadge(card);
+    renderFreshness(section,cards,cached);
     applyGroups(section,cards);
     const needs=lastSection!==section||cards.some(c=>!c.querySelector(".az-history"));
-    if(!needs && Date.now()<refreshAt)return;
+    if(Date.now()<refreshAt && (!needs||!cached))return;
     try{
       const data=await getHistory();
       if(!section.isConnected)return;
@@ -169,8 +211,9 @@
         const slug=slugOf(card);if(!slug)continue;
         showHistory(card,data.get(slug));
       }
+      renderFreshness(section,cards,data);
       addLegend(section);lastSection=section;
-    }catch(_){ /* preserve native Upptime cards; no invented history */ refreshAt=Date.now()+60000;}
+    }catch(_){ /* preserve historical observations, but no claim of live freshness */ cached=null;refreshAt=Date.now()+60000;renderFreshness(section,cards,null);}
   }
   function schedule(){if(timer===null)timer=setTimeout(enhance,80);}
   function start(){schedule();new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});setInterval(schedule,60000);}

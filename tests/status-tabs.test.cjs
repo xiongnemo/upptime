@@ -45,3 +45,25 @@ fresh.root.querySelector('.az-project-tabs').querySelector('[data-project="anzup
 assert.equal(fresh.section.querySelectorAll('article').find(c=>c.querySelector('h4 a').href.endsWith('hiyo-anzupop-com')).dataset.azKind,'hosts');
 console.log('Tab regression PASS: click, observer refresh, section rerender, duplicate script init, full page reload, reverse switch, Hiyo host classification');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// All configured probes must be present, parseable and recent to display a live claim.
+{
+const {freshness,probeState,checkedTime}=require('../assets/anzupop-status-v1.js');
+const now=Date.parse('2026-12-24T23:15:00Z'), slugs=["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-tailscale-funnel","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
+const configured=[...fs.readFileSync(require('path').join(__dirname,'../.upptimerc.yml'),'utf8').matchAll(/^\s+slug: ([a-z0-9-]+)$/gm)].map(m=>m[1]);
+assert.deepEqual(configured,slugs);
+const fresh=new Map(slugs.map(s=>[s,{checked:now-5*60000,observedStatus:'up'}]));
+assert.equal(freshness(fresh,slugs,now).state,'fresh');
+assert.equal(freshness(fresh,slugs,now+11*60000).state,'stale');
+assert.equal(freshness(fresh,['unlisted-new-probe'],now).state,'unknown');
+assert.equal(freshness(new Map([...fresh,['unlisted-new-probe',{checked:now,observedStatus:'up'}]]),slugs,now).total,17);
+const missing=new Map(fresh);missing.delete(slugs[0]);assert.equal(freshness(missing,slugs,now).unknown,1);assert.equal(freshness(missing,slugs,now).state,'unknown');
+const future=new Map(fresh);future.set(slugs[1],{checked:now+120000,observedStatus:'up'});assert.equal(freshness(future,slugs,now).state,'unknown');
+const invalid=new Map(fresh);invalid.set(slugs[2],{checked:now,observedStatus:null});assert.equal(freshness(invalid,slugs,now).state,'unknown');
+missing.set(slugs[1],{checked:now-60*60000,observedStatus:'down'});assert.equal(freshness(missing,slugs,now).state,'stale');assert.equal(freshness(missing,slugs,now).unknown,1);
+assert.equal(checkedTime("startTime: 2026-12-24T10:20:00Z\nlastUpdated: 2026-12-24T23:15:00.000Z\n"),now);
+assert.equal(checkedTime("lastUpdated: '2026-12-24T23:15:00Z'\r\n"),now);
+assert(Number.isNaN(checkedTime("startTime: 2026-12-24T23:15:00Z")));
+assert.equal(probeState(now-900000,now),'fresh');assert.equal(probeState(now-900001,now),'stale');
+console.log('Freshness regression PASS: complete coverage, missing and new sites, expired, future, malformed, exact boundaries');
+}
