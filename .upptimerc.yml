@@ -46,9 +46,16 @@ status-website:
   cname: status.anzupop.com
   logoUrl: https://raw.githubusercontent.com/xiongnemo/status/main/public/logo.png
   favicon: https://raw.githubusercontent.com/xiongnemo/status/main/public/favicon.ico
-  name: Anzupop 基础设施状态
-  introTitle: "**Anzupop** Infrastructure Status"
-  introMessage: Live availability of Anzupop services, monitored by Upptime.
+  name: Anzupop Status
+  introTitle: Infrastructure status
+  introMessage: Live availability and uptime history for Anzupop services.
+  theme: light
+  links:
+    - rel: stylesheet
+      href: /anzupop-status-v1.css
+  scripts:
+    - src: /anzupop-status-v1.js
+      async: true
   navbar:
     - title: Status
       href: /
