@@ -43,8 +43,7 @@ sites:
     expectedStatusCodes: [200]
 
 status-website:
-  # Preview on GitHub Pages before moving the existing production DNS record.
-  baseUrl: /upptime
+  cname: status.anzupop.com
   logoUrl: https://raw.githubusercontent.com/xiongnemo/status/main/public/logo.png
   favicon: https://raw.githubusercontent.com/xiongnemo/status/main/public/favicon.ico
   name: Anzupop 基础设施状态
