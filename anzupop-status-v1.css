@@ -11,6 +11,8 @@
   --az-up-bg: #d9f5ec;
   --az-down: #c43136;
   --az-down-bg: #fce5e5;
+  --az-incident-down-text: #8b2026;
+  --az-incident-warn-text: #754606;
   --az-warn: #a96009;
   --az-warn-bg: #fff0d3;
   --az-no-data: #e1e4e3;
@@ -26,6 +28,7 @@
     --az-muted: #a4afaa; --az-border: #37413c; --az-soft: #232a27;
     --az-up: #54d4ae; --az-up-bg: #153a2f;
     --az-down: #ff848a; --az-down-bg: #442326;
+    --az-incident-down-text: #ffb9bd; --az-incident-warn-text: #ffca75;
     --az-warn: #f5b85a; --az-warn-bg: #43351d; --az-no-data: #39413e;
   }
 }
@@ -120,3 +123,32 @@ main > article[hidden]{display:none!important;}
 .az-freshness.up{border-color:var(--az-up);background:var(--az-up-bg);color:var(--az-up);}
 .az-freshness.down{border-color:var(--az-down);background:var(--az-down-bg);color:var(--az-down);}
 .az-probe-time{font-size:11px;color:var(--az-muted);margin:7px 0 0;}
+
+/* The upstream Active Incidents card is nested in a section and uses
+   down-active, not the direct-child status banner selector above. */
+main article.down-active {
+  --az-incident-bg: var(--az-down-bg);
+  --az-incident-text: var(--az-incident-down-text);
+  --az-incident-border: var(--az-down);
+  background: var(--az-incident-bg) !important;
+  color: var(--az-incident-text) !important;
+  border: 1px solid var(--az-incident-border) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+main article.down-active.degraded {
+  --az-incident-bg: var(--az-warn-bg);
+  --az-incident-text: var(--az-incident-warn-text);
+  --az-incident-border: var(--az-warn);
+}
+main article.down-active h4, main article.down-active a {
+  color: inherit !important;
+}
+main article.down-active a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+main article.down-active a:focus-visible {
+  outline: 2px solid currentColor;
+}
