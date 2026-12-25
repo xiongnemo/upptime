@@ -1,0 +1,9 @@
+{
+  "name": "anzupop-upptime-cron",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["4-59/5 * * * *"] },
+  "observability": { "enabled": false }
+}
