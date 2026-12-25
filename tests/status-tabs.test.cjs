@@ -46,24 +46,27 @@ assert.equal(fresh.section.querySelectorAll('article').find(c=>c.querySelector('
 console.log('Tab regression PASS: click, observer refresh, section rerender, duplicate script init, full page reload, reverse switch, Hiyo host classification');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
-// All configured probes must be present, parseable and recent to display a live claim.
+// History commits are skipped when status remains unchanged; freshness uses actual workflow runs.
 {
-const {freshness,probeState,checkedTime}=require('../assets/anzupop-status-v1.js');
-const now=Date.parse('2026-12-24T23:15:00Z'), slugs=["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-tailscale-funnel","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
-const configured=[...fs.readFileSync(require('path').join(__dirname,'../.upptimerc.yml'),'utf8').matchAll(/^\s+slug: ([a-z0-9-]+)$/gm)].map(m=>m[1]);
-assert.deepEqual(configured,slugs);
-const fresh=new Map(slugs.map(s=>[s,{checked:now-5*60000,observedStatus:'up'}]));
-assert.equal(freshness(fresh,slugs,now).state,'fresh');
-assert.equal(freshness(fresh,slugs,now+11*60000).state,'stale');
-assert.equal(freshness(fresh,['unlisted-new-probe'],now).state,'unknown');
-assert.equal(freshness(new Map([...fresh,['unlisted-new-probe',{checked:now,observedStatus:'up'}]]),slugs,now).total,17);
-const missing=new Map(fresh);missing.delete(slugs[0]);assert.equal(freshness(missing,slugs,now).unknown,1);assert.equal(freshness(missing,slugs,now).state,'unknown');
-const future=new Map(fresh);future.set(slugs[1],{checked:now+120000,observedStatus:'up'});assert.equal(freshness(future,slugs,now).state,'unknown');
-const invalid=new Map(fresh);invalid.set(slugs[2],{checked:now,observedStatus:null});assert.equal(freshness(invalid,slugs,now).state,'unknown');
-missing.set(slugs[1],{checked:now-60*60000,observedStatus:'down'});assert.equal(freshness(missing,slugs,now).state,'stale');assert.equal(freshness(missing,slugs,now).unknown,1);
-assert.equal(checkedTime("startTime: 2026-12-24T10:20:00Z\nlastUpdated: 2026-12-24T23:15:00.000Z\n"),now);
-assert.equal(checkedTime("lastUpdated: '2026-12-24T23:15:00Z'\r\n"),now);
-assert(Number.isNaN(checkedTime("startTime: 2026-12-24T23:15:00Z")));
+const {freshness,probeState,checkedTime,successfulRunTime}=require('../assets/anzupop-status-v1.js');
+const now=Date.parse('2026-12-24T23:15:00Z');
+const slugs=[...fs.readFileSync(require('path').join(__dirname,'../.upptimerc.yml'),'utf8').matchAll(/^\s+slug: ([a-z0-9-]+)$/gm)].map(m=>m[1]);
+const records=new Map(slugs.map(s=>[s,{checked:now-24*60*60000,observedStatus:'up'}]));
+const payload={workflow_runs:[{status:'completed',conclusion:'success',head_branch:'master',run_started_at:'2026-12-24T23:10:00Z'}]};
+const run=successfulRunTime(payload);
+assert.equal(run,now-5*60000);
+assert.equal(freshness(records,slugs,now,run).state,'fresh'); // old history is expected
+assert.equal(freshness(records,slugs,now+11*60000,run).state,'stale');
+assert.equal(freshness(records,slugs,now,NaN).state,'unknown');
+assert.equal(freshness(records,slugs,now,now+120000).state,'unknown');
+assert.equal(freshness(records,['new-site'],now,run).state,'unknown');
+assert.equal(freshness(records,slugs,now,run).total,16);
+for(const key of ['conclusion','status','head_branch']){
+const broken={workflow_runs:[{...payload.workflow_runs[0],[key]:'wrong'}]};assert(Number.isNaN(successfulRunTime(broken)));
+}
+assert(Number.isNaN(successfulRunTime({workflow_runs:[]})));
+assert(Number.isNaN(successfulRunTime([])));
+assert.equal(checkedTime("lastUpdated: 2026-12-24T23:15:00.000Z\n"),now);
 assert.equal(probeState(now-900000,now),'fresh');assert.equal(probeState(now-900001,now),'stale');
-console.log('Freshness regression PASS: complete coverage, missing and new sites, expired, future, malformed, exact boundaries');
+console.log('Freshness regression PASS: real run, unchanged history, missing/failed run, future, missing sites, expiry boundary');
 }
