@@ -120,7 +120,7 @@ status-website:
   theme: light
   links:
     - rel: stylesheet
-      href: https://status.anzupop.com/anzupop-status-v1.css?v=2
+      href: https://status.anzupop.com/anzupop-status-v1.css?v=3
   scripts:
     - src: https://status.anzupop.com/anzupop-status-v1.js?v=3
       async: true
