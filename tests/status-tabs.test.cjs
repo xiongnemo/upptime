@@ -22,7 +22,7 @@ function createPage(){
     querySelector(s){return this.querySelectorAll(s)[0]??null;}
   }
   const root=new El('main'), controls=new El('div');root.append(controls);
-  const slugs=['www-anzupop-com','hiyo-anzupop-com','multica-agents','multica-iebgener','mamba-slurm-api'];
+  const slugs=['www-anzupop-com','hiyo-anzupop-com','axonhub-tailscale-funnel','multica-agents','multica-iebgener','mamba-slurm-api'];
   const build=()=>{const section=new El('section');for(const slug of slugs){const card=new El('article');card.className='up';const heading=new El('h4'), a=new El('a');a.href='https://status.anzupop.com/history/'+slug;heading.append(a);card.append(heading);section.append(card);}return section;};
   let section=build();root.append(section);
   const timers=[], observers=[];
@@ -60,7 +60,11 @@ assert.equal(freshness(records,slugs,now+11*60000,run).state,'stale');
 assert.equal(freshness(records,slugs,now,NaN).state,'unknown');
 assert.equal(freshness(records,slugs,now,now+120000).state,'unknown');
 assert.equal(freshness(records,['new-site'],now,run).state,'unknown');
-assert.equal(freshness(records,slugs,now,run).total,16);
+assert.equal(freshness(records,slugs,now,run).total,15);
+// Old summary or rendered cards must not turn a retired service into an active outage.
+const retired=new Map(records);retired.set('axonhub-tailscale-funnel',{observedStatus:'down'});
+assert.equal(freshness(retired,[...slugs,'axonhub-tailscale-funnel'],now,run).total,15);
+assert.equal(freshness(retired,slugs,now,run).state,'fresh');
 for(const key of ['conclusion','status','head_branch']){
 const broken={workflow_runs:[{...payload.workflow_runs[0],[key]:'wrong'}]};assert(Number.isNaN(successfulRunTime(broken)));
 }

@@ -45,12 +45,6 @@ sites:
     method: GET
     maxRedirects: 0
     expectedStatusCodes: [200]
-  - name: AxonHub (Tailscale Funnel)
-    slug: axonhub-tailscale-funnel
-    url: https://nemo-diskstation.grolar-python.ts.net/
-    method: GET
-    maxRedirects: 0
-    expectedStatusCodes: [200]
   - name: AxonHub (Cloudflared)
     slug: axonhub-cloudflared
     url: https://axonhub-cf.anzupop.com/
@@ -122,7 +116,7 @@ status-website:
     - rel: stylesheet
       href: https://status.anzupop.com/anzupop-status-v1.css?v=3
   scripts:
-    - src: https://status.anzupop.com/anzupop-status-v1.js?v=3
+    - src: https://status.anzupop.com/anzupop-status-v1.js?v=4
       async: true
   navbar:
     - title: Status

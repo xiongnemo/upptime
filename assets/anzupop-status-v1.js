@@ -6,7 +6,9 @@
   const dayMs = 86400000;
   const span = 90;
   // Minimum configured coverage; keep in sync with .upptimerc.yml. New rendered sites are also included.
-  const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-tailscale-funnel","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
+  const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
+  // Retired service history can remain in the repository or a cached summary.
+  const retiredSlugs = new Set(["axonhub-tailscale-funnel"]);
   const freshnessLimit = 15*60000;
   function probeState(ms,now){return !Number.isFinite(ms)||ms>now+60000?"unknown":now-ms>freshnessLimit?"stale":"fresh";}
   // Uptime CI intentionally skips history commits when endpoint status is unchanged.
@@ -16,7 +18,7 @@
     return run?.status==="completed"&&run?.conclusion==="success"&&run?.head_branch==="master"?Date.parse(run.run_started_at):NaN;
   }
   function freshness(records,slugs,now,runTime){
-    const required=new Set([...expectedSlugs,...slugs,...(records?.keys()||[])]);
+    const required=new Set([...expectedSlugs,...slugs,...(records?.keys()||[])].filter(slug=>!retiredSlugs.has(slug)));
     let unknown=0;
     for(const slug of required)if(!["up","down","degraded"].includes(records?.get(slug)?.observedStatus))unknown++;
     const runState=probeState(runTime,now);
@@ -87,7 +89,7 @@
     for(const card of cards){
       const slug=slugOf(card), group=groupFor(slug);
       card.dataset.azKind=group.kind;
-      card.hidden=group.project!==activeProject;
+      card.hidden=retiredSlugs.has(slug)||group.project!==activeProject;
       if(!card.hidden)counts[group.kind]++;
       // The API's anonymous 401 validates reachability, not authenticated jobs.
       if(slug.endsWith("-slurm-api")&&!card.querySelector(".az-api-note")){
@@ -129,7 +131,7 @@
       const rows=await res.json();
       if(!Array.isArray(rows))throw Error("Invalid summary");
       const bySlug=new Map();
-      await Promise.all(rows.filter(row=>row&&typeof row.slug==="string"&&/^[a-z0-9-]+$/.test(row.slug)).map(async row=>{
+      await Promise.all(rows.filter(row=>row&&typeof row.slug==="string"&&!retiredSlugs.has(row.slug)&&/^[a-z0-9-]+$/.test(row.slug)).map(async row=>{
         let started=NaN,checked=NaN,observedStatus=null;
         try {
           const response=await fetch(repo+encodeURIComponent(row.slug)+".yml",{cache:"no-cache"});
@@ -197,7 +199,7 @@
     const observed=probeState(runTime,now)!=="unknown"?" Latest successful Uptime CI started: "+formatTime(runTime)+".":" Latest successful run time unavailable." ;
     const missing=f.unknown?" "+f.unknown+" of "+f.total+" probe records incomplete.":"";
     const counts={up:0,down:0,degraded:0};
-    if(records)for(const row of records.values())if(row.observedStatus in counts)counts[row.observedStatus]++;
+    if(records)for(const [slug,row] of records)if(!retiredSlugs.has(slug)&&row.observedStatus in counts)counts[row.observedStatus]++;
     const severity=counts.down?"down":counts.degraded?"degraded":"up";
     const summary=counts.up+" operational"+(counts.down?", "+counts.down+" down":"")+(counts.degraded?", "+counts.degraded+" degraded":"");
     const message=f.state==="fresh"?"Recent successful monitor run. Last recorded states: "+summary+"."+observed:
