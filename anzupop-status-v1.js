@@ -9,11 +9,18 @@
   const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-tailscale-funnel","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
   const freshnessLimit = 15*60000;
   function probeState(ms,now){return !Number.isFinite(ms)||ms>now+60000?"unknown":now-ms>freshnessLimit?"stale":"fresh";}
-  function freshness(records,slugs,now){
+  // Uptime CI intentionally skips history commits when endpoint status is unchanged.
+  // Therefore lastUpdated is NOT the last probe time; use the actual successful run.
+  function successfulRunTime(payload){
+    const run=payload?.workflow_runs?.[0];
+    return run?.status==="completed"&&run?.conclusion==="success"&&run?.head_branch==="master"?Date.parse(run.run_started_at):NaN;
+  }
+  function freshness(records,slugs,now,runTime){
     const required=new Set([...expectedSlugs,...slugs,...(records?.keys()||[])]);
-    let oldest=Infinity,stale=0,unknown=0;
-    for(const slug of required){const ms=records?.get(slug)?.checked;const state=records?.get(slug)?.observedStatus?probeState(ms,now):"unknown";if(state==="unknown"){unknown++;continue;}if(state==="stale")stale++;oldest=Math.min(oldest,ms);}
-    return {state:stale?"stale":unknown?"unknown":"fresh",oldest:Number.isFinite(oldest)?oldest:NaN,stale,unknown,total:required.size};
+    let unknown=0;
+    for(const slug of required)if(!["up","down","degraded"].includes(records?.get(slug)?.observedStatus))unknown++;
+    const runState=probeState(runTime,now);
+    return {state:runState==="fresh"&&unknown?"unknown":runState,runState,unknown,total:required.size};
   }
   function checkedTime(text){const line=text.split(/\r?\n/).find(x=>x.startsWith("lastUpdated:"));return line?Date.parse(line.slice(12).trim().replace(/^['"]|['"]$/g,"")):NaN;}
   const formatTime=ms=>new Date(ms).toISOString().replace("T"," ").slice(0,19)+" UTC";
@@ -98,11 +105,20 @@
     }
   }
   // Pure helper exported only in Node for regression tests; no globals added in the browser.
-  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor,probeState,freshness,checkedTime};return;}
+  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor,probeState,freshness,checkedTime,successfulRunTime};return;}
   if(window.__anzupopStatusEnhanced)return;
   window.__anzupopStatusEnhanced=true;
   readProject();
   let cached, inFlight, refreshAt=0, lastSection;
+  let runTime=NaN,runInFlight=false,runRefreshAt=0;
+  const runURL="https://api.github.com/repos/xiongnemo/upptime/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=1";
+  async function refreshRun(){
+    if(runInFlight||Date.now()<runRefreshAt)return;
+    runInFlight=true;runRefreshAt=Date.now()+5*60000;
+    try{const res=await fetch(runURL,{cache:"no-cache",headers:{Accept:"application/vnd.github+json"}});runTime=res.ok?successfulRunTime(await res.json()):NaN;}
+    catch(_){runTime=NaN;}
+    finally{runInFlight=false;schedule();}
+  }
   const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
   async function getHistory(){
     if(cached && Date.now()<refreshAt)return cached;
@@ -131,19 +147,19 @@
     })().finally(()=>{inFlight=null;});
     return inFlight;
   }
-  function addBadge(card,record,now){
+  function addBadge(card,record,now,runFresh){
     const heading=card.querySelector("h4");if(!heading)return;
     let badge=heading.querySelector(".az-badge");
     const state=record?.observedStatus||(card.classList.contains("down")?"down":card.classList.contains("degraded")?"degraded":card.classList.contains("up")?"up":"unknown");
-    const fresh=probeState(record?.checked,now)==="fresh"&&!!record?.observedStatus;
-    const label=(fresh?"":"Last: ")+{up:"Operational",down:"Outage",degraded:"Degraded",unknown:"Unknown"}[state];
+    const fresh=runFresh&&!!record?.observedStatus;
+    const label="Recorded: "+{up:"Operational",down:"Outage",degraded:"Degraded",unknown:"Unknown"}[state];
     if(!badge){badge=make("span","az-badge");heading.append(badge);}
     const marker=state+"|"+fresh;
     if(badge.dataset.state!==marker){badge.dataset.state=marker;badge.className="az-badge "+(fresh?state:"unknown");badge.textContent=label;}
     let stamp=card.querySelector(".az-probe-time");
     if(!stamp){stamp=make("p","az-probe-time");card.append(stamp);}
     const ms=record?.checked;const valid=probeState(ms,now)!=="unknown";
-    const detail=valid?"Last checked: "+formatTime(ms):"Last check time unavailable";
+    const detail=valid?"History updated: "+formatTime(ms):"History update time unavailable";
     if(stamp.textContent!==detail)stamp.textContent=detail;
   }
   function showHistory(card,record){
@@ -174,24 +190,24 @@
   }
   function renderFreshness(section,cards,records){
     const parent=section.parentElement, now=Date.now();
-    const f=freshness(records,cards.map(slugOf).filter(Boolean),now);
+    const f=freshness(records,cards.map(slugOf).filter(Boolean),now,runTime);
     const native=[...parent.children].find(el=>el.tagName==="ARTICLE"&&["up","down","degraded"].some(s=>el.classList.contains(s)));
     let box=parent.querySelector(".az-freshness");
     if(!box){box=make("div","az-freshness");box.setAttribute("role","status");parent.insertBefore(box,native||section);}
-    const observed=Number.isFinite(f.oldest)?" Oldest available check: "+formatTime(f.oldest)+".":"";
+    const observed=probeState(runTime,now)!=="unknown"?" Latest successful Uptime CI started: "+formatTime(runTime)+".":" Latest successful run time unavailable." ;
     const missing=f.unknown?" "+f.unknown+" of "+f.total+" probe records incomplete.":"";
     const counts={up:0,down:0,degraded:0};
     if(records)for(const row of records.values())if(row.observedStatus in counts)counts[row.observedStatus]++;
     const severity=counts.down?"down":counts.degraded?"degraded":"up";
     const summary=counts.up+" operational"+(counts.down?", "+counts.down+" down":"")+(counts.degraded?", "+counts.degraded+" degraded":"");
-    const message=f.state==="fresh"?"Recent checks: "+summary+". All "+f.total+" probes within 15 min."+observed:
-      f.state==="stale"?"Monitoring delayed: "+f.stale+" of "+f.total+" checks are older than 15 min."+observed+missing+" Last observed states are shown below; current availability is not confirmed.":
-      "Monitoring freshness unknown."+missing+observed+" Last observed states are shown below; current availability is not confirmed.";
+    const message=f.state==="fresh"?"Recent successful monitor run. Last recorded states: "+summary+"."+observed:
+      f.state==="stale"?"Monitoring delayed: no successful Uptime CI started within 15 min."+observed+missing+" Last recorded states are shown below; current availability is not confirmed.":
+      "Monitoring freshness unknown."+missing+observed+" Last recorded states are shown below; current availability is not confirmed.";
     const marker=f.state==="fresh"?severity:f.state;
     if(box.dataset.state!==marker){box.dataset.state=marker;box.className="az-freshness "+marker;}
     if(box.textContent!==message)box.textContent=message;
     if(native)native.hidden=true;
-    for(const card of cards)addBadge(card,records?.get(slugOf(card)),now);
+    for(const card of cards)addBadge(card,records?.get(slugOf(card)),now,f.state==="fresh");
   }
   let timer=null;
   async function enhance(){
@@ -199,6 +215,7 @@
     const section=document.querySelector("section.live-status");
     if(!section)return;
     const cards=[...section.querySelectorAll("article")];if(!cards.length)return;
+    void refreshRun();
     renderFreshness(section,cards,cached);
     applyGroups(section,cards);
     const needs=lastSection!==section||cards.some(c=>!c.querySelector(".az-history"));
