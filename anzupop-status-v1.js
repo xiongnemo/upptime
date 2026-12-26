@@ -54,7 +54,8 @@
   const tabKey="az-status-active-project-v2";
   let activeProject="anzupop";
   function readProject(){try{const key=sessionStorage.getItem(tabKey);if(projects.some(p=>p[0]===key))activeProject=key;}catch(_){}return activeProject;}
-  function selectProject(key){activeProject=key;try{sessionStorage.setItem(tabKey,key);}catch(_){}const current=document.querySelector("section.live-status");if(current)applyGroups(current,[...current.querySelectorAll("article")]);}
+  function isDashboardPath(path){return path==="/"||path==="/index.html";}
+  function selectProject(key){if(!isDashboardPath(location.pathname))return;activeProject=key;try{sessionStorage.setItem(tabKey,key);}catch(_){}const current=document.querySelector("section.live-status");if(current)applyGroups(current,[...current.querySelectorAll("article")]);}
   function slugOf(card){
     const link=card.querySelector("h4 a");if(!link)return "";
     try{return new URL(link.href,location.href).pathname.split("/").filter(Boolean).pop()||"";}catch(_){return "";}
@@ -107,7 +108,7 @@
     }
   }
   // Pure helper exported only in Node for regression tests; no globals added in the browser.
-  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor,probeState,freshness,checkedTime,successfulRunTime};return;}
+  if(typeof module !== "undefined" && module.exports){module.exports={daysFor,groupFor,probeState,freshness,checkedTime,successfulRunTime,isDashboardPath};return;}
   if(window.__anzupopStatusEnhanced)return;
   window.__anzupopStatusEnhanced=true;
   readProject();
@@ -208,14 +209,27 @@
     const marker=f.state==="fresh"?severity:f.state;
     if(box.dataset.state!==marker){box.dataset.state=marker;box.className="az-freshness "+marker;}
     if(box.textContent!==message)box.textContent=message;
-    if(native)native.hidden=true;
+    if(native&&!native.hidden){native.dataset.azNativeHidden="true";native.hidden=true;}
     for(const card of cards)addBadge(card,records?.get(slugOf(card)),now,f.state==="fresh");
+  }
+  // Sapper client-side navigation removes its own route DOM, not siblings
+  // injected by this enhancement. Never leave dashboard controls on detail pages.
+  function cleanupDashboard(){
+    for(const el of document.querySelectorAll("main .az-project-tabs, main .az-freshness"))el.remove();
+    for(const el of document.querySelectorAll("main [data-az-native-hidden]")){
+      el.hidden=false;delete el.dataset.azNativeHidden;
+    }
+    lastSection=null;
+  }
+  function currentDashboard(section){
+    return isDashboardPath(location.pathname)&&section.isConnected&&document.querySelector("section.live-status")===section;
   }
   let timer=null;
   async function enhance(){
     timer=null;
+    if(!isDashboardPath(location.pathname)){cleanupDashboard();return;}
     const section=document.querySelector("section.live-status");
-    if(!section)return;
+    if(!section){cleanupDashboard();return;}
     const cards=[...section.querySelectorAll("article")];if(!cards.length)return;
     void refreshRun();
     renderFreshness(section,cards,cached);
@@ -224,7 +238,7 @@
     if(Date.now()<refreshAt && (!needs||!cached))return;
     try{
       const data=await getHistory();
-      if(!section.isConnected)return;
+      if(!currentDashboard(section))return;
       for(const card of cards){
         if(!card.isConnected)continue;
         const slug=slugOf(card);if(!slug)continue;
@@ -232,9 +246,15 @@
       }
       renderFreshness(section,cards,data);
       addLegend(section);lastSection=section;
-    }catch(_){ /* preserve historical observations, but no claim of live freshness */ cached=null;refreshAt=Date.now()+60000;renderFreshness(section,cards,null);}
+    }catch(_){ /* preserve historical observations, but no claim of live freshness */ cached=null;refreshAt=Date.now()+60000;if(currentDashboard(section))renderFreshness(section,cards,null);}
   }
-  function schedule(){if(timer===null)timer=setTimeout(enhance,80);}
-  function start(){schedule();new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});setInterval(schedule,60000);}
+  function schedule(){
+    if(!isDashboardPath(location.pathname)){
+      if(timer!==null){clearTimeout(timer);timer=null;}
+      cleanupDashboard();return;
+    }
+    if(timer===null)timer=setTimeout(enhance,80);
+  }
+  function start(){schedule();new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});window.addEventListener("popstate",schedule);setInterval(schedule,60000);}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 })();
