@@ -116,7 +116,7 @@ status-website:
     - rel: stylesheet
       href: https://status.anzupop.com/anzupop-status-v1.css?v=3
   scripts:
-    - src: https://status.anzupop.com/anzupop-status-v1.js?v=4
+    - src: https://status.anzupop.com/anzupop-status-v1.js?v=5
       async: true
   navbar:
     - title: Status
