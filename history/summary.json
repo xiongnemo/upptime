@@ -40,18 +40,20 @@
     "url": "https://techblog.anzupop.com/",
     "icon": "https://icons.duckduckgo.com/ip3/techblog.anzupop.com.ico",
     "slug": "techblog-anzupop-com",
-    "status": "up",
+    "status": "down",
     "uptime": "100.00%",
-    "uptimeDay": "100.00%",
+    "uptimeDay": "99.98%",
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
     "uptimeYear": "100.00%",
-    "time": 351,
-    "timeDay": 317,
-    "timeWeek": 351,
-    "timeMonth": 351,
-    "timeYear": 351,
-    "dailyMinutesDown": {}
+    "time": 344,
+    "timeDay": 272,
+    "timeWeek": 344,
+    "timeMonth": 344,
+    "timeYear": 344,
+    "dailyMinutesDown": {
+      "2026-12-29": 0
+    }
   },
   {
     "name": "Anzupop Navidrome (cloudflared)",
