@@ -6,9 +6,9 @@
   const dayMs = 86400000;
   const span = 90;
   // Minimum configured coverage; keep in sync with .upptimerc.yml. New rendered sites are also included.
-  const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","techblog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
+  const expectedSlugs = ["www-anzupop-com","blog-anzupop-com","navidrome-anzupop-com","hiyo-anzupop-com","vless-anzupop-com","axonhub-cloudflared","sub2api-cloudflared","multica-agents","multica-iebgener","mamba-axonhub-public","mamba-axonhub","mamba2-axonhub","mamba-slurm-api","mamba2-slurm-api"];
   // Retired service history can remain in the repository or a cached summary.
-  const retiredSlugs = new Set(["axonhub-tailscale-funnel"]);
+  const retiredSlugs = new Set(["axonhub-tailscale-funnel","techblog-anzupop-com"]);
   const freshnessLimit = 15*60000;
   function probeState(ms,now){return !Number.isFinite(ms)||ms>now+60000?"unknown":now-ms>freshnessLimit?"stale":"fresh";}
   // Uptime CI intentionally skips history commits when endpoint status is unchanged.
