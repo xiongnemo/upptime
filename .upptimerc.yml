@@ -4,6 +4,11 @@ repo: upptime
 user-agent: anzupop-status
 secrets: []
 
+# Preserve repository metadata; CI needs no administration permission.
+skipDescriptionUpdate: true
+skipTopicsUpdate: true
+skipHomepageUpdate: true
+
 # Stagger five-minute probes away from GitHub's busy minute boundaries.
 workflowSchedule:
   uptime: "2-57/5 * * * *"
